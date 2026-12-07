@@ -236,6 +236,7 @@
     return fit.fits;
   }
   bankBox.oninput = function () { if (mode === 'bank') render(); };
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function needKey() {
     var key = keyBox.value.trim();
     if (!key) bankMsg.textContent = 'Type your secret key first.';
@@ -294,12 +295,25 @@
           if (!renderBankLine(ln.text)) { failed.push(ln); return; }
           var bmp = FrameConvert.toFrameBMP(wctx.getImageData(0, 0, 800, 480).data, false);
           var path = '/bank/add?text=' + encodeURIComponent(ln.text) + (ln.date ? '&date=' + encodeURIComponent(ln.date) : '');
-          return bankCall(path, 'POST', bmp).then(function (r) {
-            if (r.ok) added++;
-            else if (r.status === 409) dup++;
-            else if (r.status === 401) { stop = 'That key is not right.'; failed.push(ln); }
-            else failed.push(ln);
-          }, function () { stop = 'Lost the connection. Tap Add again to finish.'; failed.push(ln); });
+          // Cloudflare's free storage allows about one save per second to the message list, so wait
+          // between messages, and if a save is refused, wait and try the SAME message again. Never skip
+          // ahead, so the messages stay in the order they were typed.
+          function attempt(tries) {
+            return wait(1200).then(function () { return bankCall(path, 'POST', bmp); }).then(function (r) {
+              if (r.ok) added++;
+              else if (r.status === 409) dup++;
+              else if (r.status === 401) { stop = 'That key is not right.'; failed.push(ln); }
+              else if (r.status >= 500 || r.status === 429) {
+                if (tries < 6) return wait(2000 * tries).then(function () { return attempt(tries + 1); });
+                stop = 'The server is busy. Tap Add again in a minute to finish.'; failed.push(ln);
+              }
+              else { stop = 'Could not add: ' + ln.text; failed.push(ln); }
+            }, function () {
+              if (tries < 6) return wait(2000 * tries).then(function () { return attempt(tries + 1); });
+              stop = 'Lost the connection. Tap Add again to finish.'; failed.push(ln);
+            });
+          }
+          return attempt(1);
         });
       }, Promise.resolve());
     }).then(function () {

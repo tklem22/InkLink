@@ -140,7 +140,13 @@ async function handleBank(request, env, url) {
     const id = randomId();
     await env.FRAME.put('bank:' + id, body);
     idx.items.push({ id, text, date, usedOn: '' });
-    await saveIndex(env, idx);
+    try {
+      await saveIndex(env, idx);
+    } catch (e) {
+      // Cloudflare refused the save (about one save per second is allowed). Tidy up; the phone tries again.
+      await env.FRAME.delete('bank:' + id).catch(() => {});
+      return new Response('Busy, try again', { status: 503 });
+    }
     return json({ ok: true, id, ...summary(idx), items: undefined });
   }
 
