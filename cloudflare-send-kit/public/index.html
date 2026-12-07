@@ -257,12 +257,14 @@
       var row = document.createElement('div'); row.className = 'bi';
       var t = document.createElement('div'); t.className = 't' + (it.usedOn ? ' u' : '');
       t.textContent = it.text + (it.date && !it.usedOn ? '  (for ' + it.date + ')' : '') + (it.usedOn ? '  (shown ' + it.usedOn + ')' : '');
+      row.appendChild(t); box.appendChild(row);
+      if (it.usedOn) return; // shown messages stay on record so they never repeat
       var b = document.createElement('button'); b.textContent = 'Remove';
       b.onclick = function () {
         if (b.textContent === 'Remove') { b.textContent = 'Tap again'; setTimeout(function () { b.textContent = 'Remove'; }, 3000); return; }
         bankCall('/bank/remove?id=' + encodeURIComponent(it.id), 'POST').then(function (r) { if (r.ok) loadBank(); });
       };
-      row.appendChild(t); row.appendChild(b); box.appendChild(row);
+      row.appendChild(b);
     });
   }
   function bankCall(path, method, body) {

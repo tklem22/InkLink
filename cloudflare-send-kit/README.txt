@@ -24,13 +24,14 @@ Goal: every morning the frame shows a NEW message, like "I love you because..." 
   - Open the phone page, tap Bank, type the secret key, paste messages (one per line), tap Add to bank.
     Your phone draws each message in the Dancing Script handwriting (black and white) and stores it.
   - Same words are never added twice (capitals and spacing are ignored). A message is never shown twice.
-  - Each morning at 6:00 AM New York time (winter and summer time handled) the Worker picks one unused
-    message at random and makes it the frame's picture. Steven's 8:00 AM desk time leaves a big cushion
+  - Each morning at 6:00 AM New York time (winter and summer time handled) the Worker takes the next unused
+    message, in the order they were added, and makes it the frame's picture. Steven's 8:00 AM desk time leaves a big cushion
     (the frame checks every few minutes and the screen takes about 26 seconds to redraw).
   - A message can be saved for one day: start the line with the date and a bar, like   12-06 | Happy anniversary
-    Dated messages are only used on that day; everything else is picked at random.
+    Dated messages are only used on that day; everything else goes in the order added.
   - If the bank runs out, the frame keeps showing its last picture. The Bank tab shows how many are left.
-  - "Use the next message now (test)" picks one immediately (it counts as used). Handy on board-test day.
+  - Shown messages stay in the list (crossed out) and cannot be removed, so they can never be added again.
+  - "Use the next message now (test)" shows the next one immediately (it counts as used). Handy on board-test day.
   - You can still send a photo, words or a drawing any time. The next morning's pick replaces it.
 
 One-time setup after this update (Cloudflare dashboard, free):

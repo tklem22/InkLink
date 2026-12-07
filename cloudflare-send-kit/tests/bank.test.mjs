@@ -54,9 +54,10 @@ assert.ok(new Uint8Array(await noImageYet.arrayBuffer()).slice(70).every((b) => 
 
 const seen = new Set();
 const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'];
-for (const d of days) {
+for (const [k, d] of days.entries()) {
   const r = await runDaily(env, new Date(d + 'T11:05:00Z'));
   assert.equal(r.status, 'picked', d + ' picks');
+  assert.equal(r.text, 'I love you because reason ' + (k + 1), 'messages go in the order they were added');
   assert.ok(!seen.has(r.id), 'no repeats: ' + r.text);
   seen.add(r.id);
   // the frame now serves exactly that message's picture
@@ -67,6 +68,10 @@ for (const d of days) {
   assert.equal((await runDaily(env, new Date(d + 'T12:05:00Z'))).status, 'already', 'only once a day');
 }
 assert.equal(seen.size, 5, 'all five messages used once');
+// a shown message cannot be removed, so the same words can never be added and shown again
+const shown = (await list()).items.find((i) => i.text === 'I love you because reason 1');
+assert.equal((await call('/bank/remove?id=' + shown.id, { method: 'POST', headers: KEY })).status, 409, 'shown message stays on record');
+assert.equal((await add('I love you because reason 1', 1)).status, 409, 'a shown message cannot come back');
 l = await list(); assert.equal(l.left, 0); assert.equal(l.used, 5);
 
 // ---- empty bank: frame keeps the last picture, nothing breaks ----

@@ -6,7 +6,7 @@
 //   POST /bank/add?text=...&date=MM-DD   body = picture   add one message (no repeats: same words are refused)
 //   GET  /bank/list                                      what is in the bank, what is left
 //   POST /bank/remove?id=...                             take one out
-//   POST /bank/pick-now                                  pick the next one right now (for testing)
+//   POST /bank/pick-now                                  show the next one right now (for testing)
 //   All of these need the header "x-key: <your secret key>".
 //
 // Secrets (set in Cloudflare, never in the repo):
@@ -72,10 +72,6 @@ function randomId() {
   const b = crypto.getRandomValues(new Uint8Array(5));
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
-function randomBelow(n) {
-  const b = crypto.getRandomValues(new Uint32Array(1));
-  return b[0] % n;
-}
 function validDate(d) { return d === '' || /^(\d{4}-)?\d{2}-\d{2}$/.test(d); }
 function matchesToday(date, now) { return date === now.md || date === now.ymd; }
 
@@ -91,20 +87,16 @@ function summary(idx) {
 }
 
 // Picks today's message. Never repeats: a used message is never picked again.
-// A message with a date (like 12-06) is kept for that day only. Everything else is picked at random.
+// A message with a date (like 12-06) is kept for that day only. Everything else goes in the order it was added.
 export async function pickNext(env, now, force) {
   const idx = await loadIndex(env);
   if (!force && idx.lastPick === now.ymd) return { status: 'already' };
   const unused = idx.items.filter((i) => !i.usedOn);
   const todays = unused.filter((i) => i.date && matchesToday(i.date, now));
   const pool = todays.length ? todays : unused.filter((i) => !i.date);
-  const tried = new Set();
-  while (tried.size < pool.length) {
-    let choice;
-    do { choice = pool[randomBelow(pool.length)]; } while (tried.has(choice.id));
-    tried.add(choice.id);
+  for (const choice of pool) {
     const img = await env.FRAME.get('bank:' + choice.id, 'arrayBuffer');
-    if (!img || !validHeader(new Uint8Array(img))) continue; // picture missing: try another one
+    if (!img || !validHeader(new Uint8Array(img))) continue; // picture missing: try the next one
     await env.FRAME.put('current', img);
     choice.usedOn = now.ymd;
     idx.lastPick = now.ymd;
@@ -157,6 +149,8 @@ async function handleBank(request, env, url) {
     const idx = await loadIndex(env);
     const at = idx.items.findIndex((i) => i.id === id);
     if (at < 0) return new Response('Not in the bank', { status: 404 });
+    // A message that was already shown stays on record, so the same words can never be added and shown again.
+    if (idx.items[at].usedOn) return new Response('Already shown, kept so it never repeats', { status: 409 });
     idx.items.splice(at, 1);
     await saveIndex(env, idx);
     await env.FRAME.delete('bank:' + id);
